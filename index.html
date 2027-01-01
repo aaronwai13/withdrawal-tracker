@@ -1,4 +1,4 @@
-<!-- VERSION: 2026.10.26.3 -->
+<!-- VERSION: 2026.10.26.4 -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./icon-v2026.04.14.13.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon-v2026.04.14.13.png">
-<link rel="manifest" href="./manifest.json?v=2026.10.26.3">
+<link rel="manifest" href="./manifest.json?v=2026.10.26.4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="撳錢額度">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -159,12 +159,17 @@
     transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1), padding 0.3s;
     padding: 0 20px;
   }
-  .add-section.open { max-height: 220px; padding: 20px; }
+  .add-section.open { max-height: 360px; padding: 20px; }
   .form-title { font-size: 12px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 14px; }
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .form-field { display: flex; flex-direction: column; gap: 5px; }
   .form-field label { font-size: 11px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.5px; }
-  .form-field input {
+  .form-field { min-width:0; }
+  .cash-detail { grid-column:1 / -1; font-size:13px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+  #edit-modal .modal { max-height:90dvh; overflow:auto; }
+  .form-field select:focus { border-color:var(--accent); }
+  .form-field select, .form-field input {
+    min-width:0; width:100%;
     padding: 10px 12px; border: 1.5px solid var(--border-strong);
     border-radius: 8px; font-size: 15px; font-family: var(--font);
     background: var(--bg); color: var(--text); outline: none; transition: border-color 0.2s;
@@ -318,7 +323,7 @@
   <div class="top-bar">
     <div class="top-bar-title-wrap">
       <div class="top-bar-title">撳錢額度</div>
-      <div class="app-version">v2026.10.26.3</div>
+      <div class="app-version">v2026.10.26.4</div>
     </div>
     <div class="top-bar-right">
       <div class="sync-chip" id="sync-chip">
@@ -395,9 +400,15 @@
         <input type="date" id="f-date">
       </div>
       <div class="form-field">
-        <label>金額</label>
+        <label>扣額（人民幣）</label>
         <input type="text" inputmode="decimal" id="f-amount" placeholder="0">
       </div>
+    </div>
+    <div class="form-row">
+      <div class="form-field"><label for="f-currency">提款貨幣（選填）</label>
+        <select id="f-currency"><option value="">未填</option></select></div>
+      <div class="form-field"><label for="f-cash">實收原幣金額</label>
+        <input id="f-cash" inputmode="decimal" placeholder="0"></div>
     </div>
     <div class="form-actions">
       <button class="btn-cancel" onclick="closeForm()">取消</button>
@@ -411,7 +422,7 @@
   <div class="table-section">
     <div class="table-header guest" id="table-header">
       <span>日期</span>
-      <span>金額</span>
+      <span>扣額 (CNY)</span>
       <span>剩餘額度</span>
     </div>
     <div id="records-list"><div class="empty-state"><div class="empty-icon">⏳</div>載入中…</div></div>
@@ -474,8 +485,14 @@
       <input type="date" id="edit-date">
     </div>
     <div class="form-field" style="margin-bottom:16px;">
-      <label>金額</label>
+      <label>扣額（人民幣）</label>
       <input type="text" inputmode="decimal" id="edit-amount" placeholder="0">
+    </div>
+    <div class="form-row">
+      <div class="form-field"><label for="edit-currency">提款貨幣（選填）</label>
+        <select id="edit-currency"><option value="">未填</option></select></div>
+      <div class="form-field"><label for="edit-cash">實收原幣金額</label>
+        <input id="edit-cash" inputmode="decimal" placeholder="0"></div>
     </div>
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closeModal('edit-modal')">取消</button>
@@ -499,7 +516,7 @@
 <script>
   // SW update logic
   if ('serviceWorker' in navigator) {
-    const APP_VERSION = '2026.10.26.3';
+    const APP_VERSION = '2026.10.26.4';
     let waitingWorker = null;
     let toastTimer = null;
 
@@ -567,7 +584,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getAuth, getRedirectResult, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged }
     from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { getDatabase, ref, onValue, push, set, remove, update }
+  import { getDatabase, ref, onValue, push, set, remove, runTransaction }
     from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
   const FIREBASE_CONFIG = {
@@ -602,10 +619,37 @@
   const profiles = document.getElementById('profiles');
 
   // Preserve Firebase's flat schema. Unprefixed legacy keys belong to 鼻孔.
+  const reassignedKey = '-PABy9sbI5bRsregX3gN';
+  function belongsToLiu(key) {
+    return key.startsWith('liu_') || (viewYear === 2027 && key === reassignedKey);
+  }
+
+  // Also show the correction to read-only clients before the first signed-in sync.
+  let migrationStarted = false;
+  async function migrateWithdrawal() {
+    if (migrationStarted || !currentUser || YEAR !== 2027 || viewYear !== YEAR || !yearRecords[reassignedKey]) return;
+    migrationStarted = true;
+    const target = 'liu_' + reassignedKey + '~HKD~100000';
+    try {
+      await runSyncedWrite(() => runTransaction(dbRef, data => {
+        if (!data) return;
+        const row = data[reassignedKey];
+        if (!row || row.ts !== 1798735179430 || row.date !== '2027-01-01' ||
+            row.amount !== 852.9 || data[target]) return;
+        data[target] = row;
+        delete data[reassignedKey];
+        return data;
+      }, { applyLocally:false }));
+    } catch (error) {
+      console.error(error);
+      showWriteError('小刘記錄未同步，請重新登入再試');
+    }
+  }
+
   function filterRecords() {
     profiles.hidden = viewYear < PROFILE_YEAR;
     records = profiles.hidden ? yearRecords : Object.fromEntries(
-      Object.entries(yearRecords).filter(([key]) => key.startsWith('liu_') === (person === 'liu'))
+      Object.entries(yearRecords).filter(([key]) => belongsToLiu(key) === (person === 'liu'))
     );
   }
 
@@ -648,6 +692,7 @@
     unsubRecords = onValue(ref(db, `records_${viewYear}`), snap => {
       hasLoadedRecords = true;
       yearRecords = snap.val() || {};
+      migrateWithdrawal();
       filterRecords();
       hasSyncError = false;
       updateSyncStatus();
@@ -696,6 +741,7 @@
     if (user && ALLOWED.includes(user.email)) {
       currentUser = user;
       setAuthedUI(user);
+      if (YEAR === 2027) migrateWithdrawal();
     } else if (user) {
       signOut(auth);
       currentUser = null;
@@ -878,9 +924,9 @@
     const th = document.getElementById('table-header');
     th.className = `table-header ${isAuthed ? 'authed' : 'guest'}`;
     if (isAuthed && th.children.length === 3) {
-      th.innerHTML = '<span>日期</span><span>金額</span><span>剩餘額度</span><span></span>';
+      th.innerHTML = '<span>日期</span><span>扣額 (CNY)</span><span>剩餘額度</span><span></span>';
     } else if (!isAuthed && th.children.length === 4) {
-      th.innerHTML = '<span>日期</span><span>金額</span><span>剩餘額度</span>';
+      th.innerHTML = '<span>日期</span><span>扣額 (CNY)</span><span>剩餘額度</span>';
     }
 
     const list = document.getElementById('records-list');
@@ -903,6 +949,7 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
           </button>
         </div>` : ''}
+        ${cashDetail(r.key)}
       </div>
     `).join('');
   }
@@ -916,6 +963,49 @@
     const amount = Number(normalized);
     return Number.isFinite(amount) && amount > 0 ? amount : null;
   };
+  // Keep the flat Firebase schema. A push ID never contains "~".
+  const common = 'HKD MOP JPY TWD THB USD EUR GBP SGD KRW MYR VND IDR AUD CAD CNY'.split(' ');
+  const codes = new Set([...common, ...(Intl.supportedValuesOf?.('currency') || [])]);
+  const names = Intl.DisplayNames && new Intl.DisplayNames(['zh-HK'], {type:'currency'});
+  for (const prefix of ['f','edit']) {
+    const select = document.getElementById(prefix + '-currency');
+    for (const code of codes) select.add(new Option(code + ' ' + (names?.of(code) || ''), code));
+  }
+
+  function cashFields(key) {
+    if (viewYear === 2027 && key === reassignedKey) return ['HKD', 1000];
+    const match = /~([A-Z]{3})~([0-9]{1,15})$/.exec(key);
+    return match ? [match[1], Number(match[2]) / 100] : ['', ''];
+  }
+
+  function cashDetail(key) {
+    const [code, amount] = cashFields(key);
+    return code ? `<div class="cash-detail">實收　${code} ${fmt(amount)}</div>` : '';
+  }
+
+  function fillCash(prefix, key = '') {
+    const [code, amount] = cashFields(key);
+    const select = document.getElementById(prefix + '-currency');
+    if (code && !codes.has(code)) {
+      for (const p of ['f','edit']) document.getElementById(p + '-currency').add(new Option(code, code));
+      codes.add(code);
+    }
+    select.value = code;
+    document.getElementById(prefix + '-cash').value = amount;
+  }
+
+  function cashSuffix(prefix) {
+    const code = document.getElementById(prefix + '-currency').value;
+    const raw = document.getElementById(prefix + '-cash').value.trim();
+    if (!code && !raw) return '';
+    const amount = parseAmountInput(raw);
+    if (!codes.has(code) || amount === null || amount >= 1e13) {
+      showWriteError('請揀提款貨幣同填寫有效原幣金額，最多兩位小數');
+      return null;
+    }
+    return '~' + code + '~' + Math.round(amount * 100);
+  }
+
   const todayLocal = () => {
     const now = new Date();
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -933,6 +1023,7 @@
     document.getElementById('add-section').classList.toggle('open', formOpen);
     updateFab();
     if (formOpen) {
+      fillCash('f');
       document.getElementById('f-date').value = todayLocal();
       document.getElementById('f-amount').value = '';
       setTimeout(() => document.getElementById('f-amount').focus(), 350);
@@ -960,12 +1051,14 @@
       showWriteError(`日期須喺 ${YEAR} 年內`);
       return;
     }
+    const suffix = cashSuffix('f');
+    if (suffix === null) return;
     const btn = document.getElementById('save-btn');
     btn.disabled = true; btn.textContent = '儲存中…';
     try {
       const owner = person;
       const prefix = YEAR < PROFILE_YEAR ? '' : owner + '_';
-      const target = ref(db, DB_PATH + '/' + prefix + push(dbRef).key);
+      const target = ref(db, DB_PATH + '/' + prefix + push(dbRef).key + suffix);
       await runSyncedWrite(() => set(target, { date, amount, ts: Date.now() }));
       if (owner === person && viewYear === YEAR) closeForm();
     } catch (e) {
@@ -980,6 +1073,7 @@
   let editTarget = null;
   window._askEdit = (key, date, amount) => {
     editTarget = key;
+    fillCash('edit', key);
     document.getElementById('edit-date').value = date;
     document.getElementById('edit-amount').value = amount;
     document.getElementById('edit-modal').classList.add('show');
@@ -1001,7 +1095,22 @@
       return;
     }
     try {
-      await runSyncedWrite(() => update(ref(db, `${DB_PATH}/${editTarget}`), { date, amount }));
+      const suffix = cashSuffix('edit');
+      if (suffix === null) return;
+      const oldKey = editTarget;
+      let base = oldKey.split('~')[0];
+      if (YEAR === 2027 && base === reassignedKey) base = 'liu_' + base;
+      const newKey = base + suffix;
+      const original = records[oldKey];
+      const result = await runSyncedWrite(() => runTransaction(dbRef, data => {
+        const row = data?.[oldKey];
+        if (!row || row.ts !== original.ts || row.amount !== original.amount ||
+            row.date !== original.date || (newKey !== oldKey && data[newKey])) return;
+        delete data[oldKey];
+        data[newKey] = { ...row, date, amount };
+        return data;
+      }));
+      if (!result.committed) return showWriteError('記錄有變動，請重新開啟再試');
       closeModal('edit-modal');
       editTarget = null;
     } catch(e) {
