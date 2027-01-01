@@ -1,6 +1,6 @@
 # Withdrawal Tracker
 
-一個手機優先嘅靜態 PWA，用嚟追蹤 2026 年撳錢額度。資料儲存在 Firebase Realtime Database，未登入用戶可讀取，授權 Google 帳號可新增、編輯同刪除記錄。
+一個手機優先嘅靜態 PWA，用嚟追蹤 每年撳錢額度。資料儲存在 Firebase Realtime Database，未登入用戶可讀取，授權 Google 帳號可新增、編輯同刪除記錄。
 
 ## Files
 
@@ -16,16 +16,9 @@
 以下常數寫喺 `index.html`：
 
 - `TOTAL`: 全年額度，現時係 `100000`
-- `DB_PATH`: 年度資料路徑，現時係 `records_2026`
-- `ALLOWED`: 可寫入嘅 Google 帳號白名單
-- `DEFAULT_RECORDS`: 空白資料庫首次初始化用嘅預設記錄
-
-如果去到新一年，通常只需要更新：
-
-1. `TOTAL`
-2. `DB_PATH`
-3. header / description 入面顯示嘅年份
-4. 如有需要，更新 `DEFAULT_RECORDS`
+- 2027 年起，鼻孔同小刘各自享有全年額度，兩人沿用同一套讀寫權限。
+- 每年使用 `records_YYYY`。新記錄編號以 `bikung_` 或 `liu_` 開頭，無前綴嘅舊記錄歸鼻孔。2026 年維持單一清單。
+- 只可編輯當年記錄。請更新所有裝置，以免舊版合併顯示兩人記錄。
 
 ## Firebase
 
