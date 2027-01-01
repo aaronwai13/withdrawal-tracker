@@ -1,4 +1,4 @@
-<!-- VERSION: 2026.10.26.1 -->
+<!-- VERSION: 2026.10.26.2 -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./icon-v2026.04.14.13.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon-v2026.04.14.13.png">
-<link rel="manifest" href="./manifest.json?v=2026.10.26.1">
+<link rel="manifest" href="./manifest.json?v=2026.10.26.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="撳錢額度">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -295,6 +295,9 @@
     padding: 7px 8px; border: none; background: none;
     color: var(--text-muted); font-size: 14px; cursor: pointer; flex-shrink: 0;
   }
+  #profiles:not([hidden]) { display:flex; background:var(--surface2); padding:4px; border-radius:14px; margin-bottom:14px; }
+  #profiles button { flex:1; border:0; background:transparent; color:var(--text); font:600 16px var(--font); border-radius:11px; min-height:44px; cursor:pointer; }
+  #profiles button[aria-pressed="true"] { background:var(--white); color:var(--accent); box-shadow:var(--shadow); }
 </style>
 </head>
 <body>
@@ -304,7 +307,7 @@
   <div class="top-bar">
     <div class="top-bar-title-wrap">
       <div class="top-bar-title">撳錢額度</div>
-      <div class="app-version">v2026.10.26.1</div>
+      <div class="app-version">v2026.10.26.2</div>
     </div>
     <div class="top-bar-right">
       <div class="sync-chip" id="sync-chip">
@@ -316,6 +319,10 @@
     </div>
   </div>
 
+  <div id="profiles" role="group" aria-label="撳錢人" hidden>
+    <button aria-pressed="true" onclick="selectPerson('bikung')">鼻孔</button>
+    <button aria-pressed="false" onclick="selectPerson('liu')">小刘</button>
+  </div>
   <!-- SUMMARY -->
   <div class="summary">
     <div class="summary-grid">
@@ -481,7 +488,7 @@
 <script>
   // SW update logic
   if ('serviceWorker' in navigator) {
-    const APP_VERSION = '2026.10.26.1';
+    const APP_VERSION = '2026.10.26.2';
     let waitingWorker = null;
     let toastTimer = null;
 
@@ -549,7 +556,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getAuth, getRedirectResult, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged }
     from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { getDatabase, ref, onValue, push, remove, update }
+  import { getDatabase, ref, onValue, push, set, remove, update }
     from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
   const FIREBASE_CONFIG = {
@@ -578,6 +585,29 @@
   let dbRef = ref(db, DB_PATH);
   const START_YEAR = 2026;
   let viewYear = YEAR;
+  const PROFILE_YEAR = 2027;
+  let person = 'bikung';
+  let yearRecords = {};
+  const profiles = document.getElementById('profiles');
+
+  // Preserve Firebase's flat schema. Unprefixed legacy keys belong to 鼻孔.
+  function filterRecords() {
+    profiles.hidden = viewYear < PROFILE_YEAR;
+    records = profiles.hidden ? yearRecords : Object.fromEntries(
+      Object.entries(yearRecords).filter(([key]) => key.startsWith('liu_') === (person === 'liu'))
+    );
+  }
+
+  window.selectPerson = next => {
+    if (person === next || viewYear < PROFILE_YEAR) return;
+    person = next;
+    profiles.children[0].setAttribute('aria-pressed', String(person === 'bikung'));
+    profiles.children[1].setAttribute('aria-pressed', String(person === 'liu'));
+    resetView();
+    filterRecords();
+    render();
+  };
+
   let unsubRecords = null;
   const connectedRef = ref(db, '.info/connected');
   let records = {}, deleteTarget = null, formOpen = false, monthFilter = 'all';
@@ -600,12 +630,14 @@
   });
   function subscribeRecords() {
     if (unsubRecords) unsubRecords();
-    records = {};
+    yearRecords = {};
+    filterRecords();
     hasLoadedRecords = false;
     updateSyncStatus();
     unsubRecords = onValue(ref(db, `records_${viewYear}`), snap => {
       hasLoadedRecords = true;
-      records = snap.val() || {};
+      yearRecords = snap.val() || {};
+      filterRecords();
       hasSyncError = false;
       updateSyncStatus();
       render();
@@ -629,11 +661,18 @@
     document.getElementById('fab').style.display = currentUser && viewYear === YEAR && !formOpen ? 'flex' : 'none';
   }
 
-  window.setYear = value => {
-    viewYear = Number(value);
+  function resetView() {
+    closeModal('edit-modal');
+    closeModal('del-modal');
+    editTarget = null;
     monthFilter = 'all';
     lastOptionsKey = '';
     closeForm();
+  }
+
+  window.setYear = value => {
+    viewYear = Number(value);
+    resetView();
     subscribeRecords();
     render();
   };
@@ -896,7 +935,7 @@
   };
 
   window.saveRecord = async () => {
-    if (!currentUser) return;
+    if (!currentUser || viewYear !== YEAR) return;
     const date = document.getElementById('f-date').value;
     const amtEl = document.getElementById('f-amount');
     const amount = parseAmountInput(amtEl.value);
@@ -913,8 +952,11 @@
     const btn = document.getElementById('save-btn');
     btn.disabled = true; btn.textContent = '儲存中…';
     try {
-      await runSyncedWrite(() => push(dbRef, { date, amount, ts: Date.now() }));
-      closeForm();
+      const owner = person;
+      const prefix = YEAR < PROFILE_YEAR ? '' : owner + '_';
+      const target = ref(db, DB_PATH + '/' + prefix + push(dbRef).key);
+      await runSyncedWrite(() => set(target, { date, amount, ts: Date.now() }));
+      if (owner === person && viewYear === YEAR) closeForm();
     } catch (e) {
       console.error(e);
       showWriteError('新增失敗，請檢查網絡後再試');
@@ -933,7 +975,7 @@
   };
 
   window.confirmEdit = async () => {
-    if (!editTarget) return;
+    if (!currentUser || viewYear !== YEAR || !records[editTarget]) return;
     const date = document.getElementById('edit-date').value;
     const amtEl = document.getElementById('edit-amount');
     const amount = parseAmountInput(amtEl.value);
@@ -973,7 +1015,7 @@
   };
 
   window.confirmDelete = async () => {
-    if (deleteTarget) {
+    if (currentUser && viewYear === YEAR && records[deleteTarget]) {
       try {
         await runSyncedWrite(() => remove(ref(db, `${DB_PATH}/${deleteTarget}`)));
       } catch(e) {
