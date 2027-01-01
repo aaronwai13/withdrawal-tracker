@@ -1,4 +1,4 @@
-<!-- VERSION: 2026.10.26.2 -->
+<!-- VERSION: 2026.10.26.3 -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./icon-v2026.04.14.13.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon-v2026.04.14.13.png">
-<link rel="manifest" href="./manifest.json?v=2026.10.26.2">
+<link rel="manifest" href="./manifest.json?v=2026.10.26.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="撳錢額度">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -295,9 +295,20 @@
     padding: 7px 8px; border: none; background: none;
     color: var(--text-muted); font-size: 14px; cursor: pointer; flex-shrink: 0;
   }
-  #profiles:not([hidden]) { display:flex; background:var(--surface2); padding:4px; border-radius:14px; margin-bottom:14px; }
-  #profiles button { flex:1; border:0; background:transparent; color:var(--text); font:600 16px var(--font); border-radius:11px; min-height:44px; cursor:pointer; }
-  #profiles button[aria-pressed="true"] { background:var(--white); color:var(--accent); box-shadow:var(--shadow); }
+  #profiles:not([hidden]) {
+    display:flex; gap:12px; padding:4px 12px 0; background:var(--white);
+  }
+  #profiles button {
+    position:relative; padding:0 8px; min-height:44px; border:0;
+    background:transparent; color:var(--text-muted); cursor:pointer;
+    font:500 16px var(--font);
+  }
+  #profiles button[aria-pressed="true"] { color:var(--text); font-weight:700; }
+  #profiles button[aria-pressed="true"]::after {
+    content:""; position:absolute; bottom:2px; left:8px; right:8px;
+    height:3px; border-radius:2px; background:var(--accent);
+  }
+  #profiles:not([hidden]) + .summary { padding-top:14px; }
 </style>
 </head>
 <body>
@@ -307,7 +318,7 @@
   <div class="top-bar">
     <div class="top-bar-title-wrap">
       <div class="top-bar-title">撳錢額度</div>
-      <div class="app-version">v2026.10.26.2</div>
+      <div class="app-version">v2026.10.26.3</div>
     </div>
     <div class="top-bar-right">
       <div class="sync-chip" id="sync-chip">
@@ -488,7 +499,7 @@
 <script>
   // SW update logic
   if ('serviceWorker' in navigator) {
-    const APP_VERSION = '2026.10.26.2';
+    const APP_VERSION = '2026.10.26.3';
     let waitingWorker = null;
     let toastTimer = null;
 
