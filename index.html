@@ -1,4 +1,4 @@
-<!-- VERSION: 2026.10.26.7 -->
+<!-- VERSION: 2026.10.26.8 -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./icon-v2026.04.14.13.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon-v2026.04.14.13.png">
-<link rel="manifest" href="./manifest.json?v=2026.10.26.7">
+<link rel="manifest" href="./manifest.json?v=2026.10.26.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="撳錢額度">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -240,7 +240,7 @@
   .row-values b { background:var(--accent-light); color:var(--accent); border-radius:5px; padding:2px 5px; font:600 10px var(--font); }
   .row-amount { color:var(--red); }
   .cash-missing { color:var(--text-muted); }
-  .row-values.large { grid-template-columns:1fr 1fr; }
+  .row-values.no-cash, .row-values.large { grid-template-columns:1fr 1fr; }
   .row-values.large .cash-detail { grid-column:1/-1; }
   .row-values.large .row-amount, .row-values.large .row-amount small { text-align:left; justify-content:flex-start; }
   @keyframes fadeIn { from {opacity:0} to {opacity:1} }
@@ -336,7 +336,7 @@
   <div class="top-bar">
     <div class="top-bar-title-wrap">
       <div class="top-bar-title">撳錢額度</div>
-      <div class="app-version">v2026.10.26.7</div>
+      <div class="app-version">v2026.10.26.8</div>
     </div>
     <div class="top-bar-right">
       <div class="sync-chip" id="sync-chip">
@@ -532,7 +532,7 @@
 <script>
   // SW update logic
   if ('serviceWorker' in navigator) {
-    const APP_VERSION = '2026.10.26.7';
+    const APP_VERSION = '2026.10.26.8';
     let waitingWorker = null;
     let toastTimer = null;
 
@@ -956,8 +956,8 @@
           </button>
         </div>` : ''}
         </div>
-        <div class="row-values ${cashFields(r.key)[1] >= 1000000 ? 'large' : ''}">
-          ${cashDetail(r.key)}
+        <div class="row-values ${viewYear === 2026 ? 'no-cash' : cashFields(r.key)[1] >= 1000000 ? 'large' : ''}">
+          ${viewYear === 2026 ? '' : cashDetail(r.key)}
           <div class="row-amount"><small>扣額 CNY</small>−${fmt(r.amount)}</div>
           <div class="row-remain"><small>剩餘 CNY</small>${fmt(r.remain)}</div>
         </div>
