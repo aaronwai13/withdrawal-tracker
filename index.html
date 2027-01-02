@@ -1,4 +1,4 @@
-<!-- VERSION: 2026.10.26.6 -->
+<!-- VERSION: 2026.10.26.7 -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./icon-v2026.04.14.13.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon-v2026.04.14.13.png">
-<link rel="manifest" href="./manifest.json?v=2026.10.26.6">
+<link rel="manifest" href="./manifest.json?v=2026.10.26.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="撳錢額度">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -168,7 +168,6 @@
   .form-field { display: flex; flex-direction: column; gap: 5px; }
   .form-field label { font-size:12px; font-weight:500; color:var(--text); opacity:.76; }
   .form-field { min-width:0; }
-  .cash-detail { grid-column:1 / -1; font-size:13px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
   #edit-modal .modal { max-height:90dvh; overflow:auto; }
   .form-field select:focus { border-color:var(--accent); }
   .date-control, .form-field select, .form-field input {
@@ -225,33 +224,26 @@
 
   /* TABLE */
   .table-section { padding: 0 20px; }
-  .table-header {
-    display: grid; gap: 8px;
-    padding: 14px 0 10px; border-bottom: 1.5px solid var(--border-strong);
-  }
-  .table-header.guest { grid-template-columns: 70px 1fr 1fr; }
-  .table-header.authed { grid-template-columns: 70px 1fr 1fr 64px; }
-  .table-header span { font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-light); }
-  .table-header span:nth-child(2), .table-header span:nth-child(3) { text-align: right; }
-
-  .row {
-    display: grid; gap: 8px;
-    padding: 14px 0; border-bottom: 1px solid var(--border);
-    align-items: center; animation: fadeIn 0.25s ease;
-  }
-  .row.guest { grid-template-columns: 70px 1fr 1fr; }
-  .row.authed { grid-template-columns: 70px 1fr 1fr 64px; }
-
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
-  .row-date { font-size: 13px; font-family: var(--font); color: var(--text-muted); }
-  .row-amount { font-family: var(--font); font-size: 14px; color: var(--red); text-align: right; }
-  .row-remain { font-family: var(--font); font-size: 14px; color: var(--text); text-align: right; font-weight: 500; }
-  .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-  .del-btn, .edit-btn {
-    width: 28px; height: 28px; border-radius: 6px; border: none;
-    background: transparent; cursor: pointer; display: flex; align-items: center;
-    justify-content: center; color: var(--text-light); transition: background 0.15s, color 0.15s;
-  }
+  .row { padding:10px 0 18px; border-bottom:1px solid var(--border); font-variant-numeric:tabular-nums; }
+  .row-top, .row-actions, .row-date { display:flex; align-items:center; }
+  .row-top { justify-content:space-between; min-height:36px; margin-bottom:6px; }
+  .row-date { gap:7px; font-size:14px; font-weight:600; color:var(--text); }
+  .row-date svg { color:var(--accent); }
+  .row-actions { margin-right:-10px; gap:4px; }
+  .row-actions button { width:44px; height:44px; border:0; background:transparent; color:var(--text-muted); border-radius:10px; display:grid; place-items:center; cursor:pointer; }
+  .row-actions svg { width:16px; height:16px; }
+  .row-values { display:grid; grid-template-columns:1.15fr 1fr 1fr; gap:8px; align-items:start; }
+  .row-values > div { min-width:0; text-align:right; font-size:clamp(13px,3.85vw,16px); font-weight:550; overflow-wrap:anywhere; }
+  .row-values > div:first-child { text-align:left; }
+  .row-values small { display:flex; gap:5px; align-items:center; justify-content:flex-end; font-size:11px; font-weight:500; color:var(--text-muted); height:18px; margin-bottom:4px; }
+  .row-values > div:first-child small { justify-content:flex-start; }
+  .row-values b { background:var(--accent-light); color:var(--accent); border-radius:5px; padding:2px 5px; font:600 10px var(--font); }
+  .row-amount { color:var(--red); }
+  .cash-missing { color:var(--text-muted); }
+  .row-values.large { grid-template-columns:1fr 1fr; }
+  .row-values.large .cash-detail { grid-column:1/-1; }
+  .row-values.large .row-amount, .row-values.large .row-amount small { text-align:left; justify-content:flex-start; }
+  @keyframes fadeIn { from {opacity:0} to {opacity:1} }
   .del-btn:active { background: var(--red-light); color: var(--red); }
   .edit-btn:active { background: var(--accent-light); color: var(--accent); }
 
@@ -344,7 +336,7 @@
   <div class="top-bar">
     <div class="top-bar-title-wrap">
       <div class="top-bar-title">撳錢額度</div>
-      <div class="app-version">v2026.10.26.6</div>
+      <div class="app-version">v2026.10.26.7</div>
     </div>
     <div class="top-bar-right">
       <div class="sync-chip" id="sync-chip">
@@ -445,11 +437,6 @@
 
   <!-- TABLE -->
   <div class="table-section">
-    <div class="table-header guest" id="table-header">
-      <span>日期</span>
-      <span>扣額 (CNY)</span>
-      <span>剩餘額度</span>
-    </div>
     <div id="records-list"><div class="empty-state"><div class="empty-icon">⏳</div>載入中…</div></div>
   </div>
 </div>
@@ -545,7 +532,7 @@
 <script>
   // SW update logic
   if ('serviceWorker' in navigator) {
-    const APP_VERSION = '2026.10.26.6';
+    const APP_VERSION = '2026.10.26.7';
     let waitingWorker = null;
     let toastTimer = null;
 
@@ -949,15 +936,6 @@
     document.getElementById('pct-label').textContent = `已用 ${pct.toFixed(1)}%`;
     document.getElementById('remain-label').textContent = `剩餘 ${fmt(totalRemain)}`;
 
-    // update table header cols
-    const th = document.getElementById('table-header');
-    th.className = `table-header ${isAuthed ? 'authed' : 'guest'}`;
-    if (isAuthed && th.children.length === 3) {
-      th.innerHTML = '<span>日期</span><span>扣額 (CNY)</span><span>剩餘額度</span><span></span>';
-    } else if (!isAuthed && th.children.length === 4) {
-      th.innerHTML = '<span>日期</span><span>扣額 (CNY)</span><span>剩餘額度</span>';
-    }
-
     const list = document.getElementById('records-list');
     if (visibleRows.length === 0) {
       const emptyText = monthFilter === 'all' ? '暫無記錄' : '該月份暫無記錄';
@@ -967,18 +945,22 @@
     const multiYear = new Set(arr.map(r => r.date?.split('-')[0]).filter(Boolean)).size > 1;
     list.innerHTML = [...visibleRows].reverse().map(r => `
       <div class="row ${isAuthed ? 'authed' : 'guest'}">
-        <div class="row-date">${fmtDate(r.date, multiYear)}</div>
-        <div class="row-amount">−${fmt(r.amount)}</div>
-        <div class="row-remain">${fmt(r.remain)}</div>
+        <div class="row-top">
+          <div class="row-date"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18"/></svg>${new Intl.DateTimeFormat('zh-HK',{month:'long',day:'numeric',...(multiYear ? {year:'numeric'} : {})}).format(new Date(r.date+'T12:00:00'))}</div>
         ${isAuthed ? `<div class="row-actions">
-          <button class="edit-btn" onclick="window._askEdit('${r.key}','${r.date}',${r.amount})">
+          <button class="edit-btn" aria-label="編輯記錄" onclick="window._askEdit('${r.key}','${r.date}',${r.amount})">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
-          <button class="del-btn" onclick="window._askDelete('${r.key}')">
+          <button class="del-btn" aria-label="刪除記錄" onclick="window._askDelete('${r.key}')">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
           </button>
         </div>` : ''}
-        ${cashDetail(r.key)}
+        </div>
+        <div class="row-values ${cashFields(r.key)[1] >= 1000000 ? 'large' : ''}">
+          ${cashDetail(r.key)}
+          <div class="row-amount"><small>扣額 CNY</small>−${fmt(r.amount)}</div>
+          <div class="row-remain"><small>剩餘 CNY</small>${fmt(r.remain)}</div>
+        </div>
       </div>
     `).join('');
   }
@@ -1009,7 +991,7 @@
 
   function cashDetail(key) {
     const [code, amount] = cashFields(key);
-    return code ? `<div class="cash-detail">實收　${code} ${fmt(amount)}</div>` : '';
+    return code ? `<div class="cash-detail"><small>實收 <b>${code}</b></small>${fmt(amount)}</div>` : '<div class="cash-missing"><small>實收</small>—</div>';
   }
 
   function fillCash(prefix, key = '') {
